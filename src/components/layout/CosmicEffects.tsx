@@ -2,15 +2,45 @@
 
 import { useEffect, useRef } from "react";
 
+type NebulaBackgroundHandle = {
+  destroy: () => void;
+};
+
+type NebulaBackgroundApi = {
+  create: (
+    target: HTMLElement,
+    options: {
+      image: string;
+      speed: number;
+      stars: number;
+      interaction: number;
+      parallax: number;
+      dim: number;
+      focusY: number;
+      maxPixelRatio: number;
+      adaptive: boolean;
+      respectReducedMotion: boolean;
+      onFallback: (reason: string) => void;
+    },
+  ) => NebulaBackgroundHandle | null;
+};
+
+declare global {
+  interface Window {
+    NebulaBackground?: NebulaBackgroundApi;
+  }
+}
+
 export function CosmicEffects() {
   const progressRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const root = document.documentElement;
-    const prefersReducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    );
-    const hasFinePointer = window.matchMedia("(pointer: fine)");
+    let background: NebulaBackgroundHandle | null = null;
+
+    const script = document.createElement("script");
+    script.src = "/nebula-background.js";
+    script.async = true;
 
     function updateProgress() {
       const scrollableHeight =
@@ -23,28 +53,53 @@ export function CosmicEffects() {
       }
     }
 
-    function updatePointer(event: PointerEvent) {
-      if (
-        !hasFinePointer.matches ||
-        prefersReducedMotion.matches ||
-        (event.pointerType !== "mouse" && event.pointerType !== "pen")
-      ) {
+    function initializeBackground() {
+      const nebula = window.NebulaBackground;
+      if (!nebula) {
+        console.error("The nebula background script loaded without its API.");
         return;
       }
 
-      root.style.setProperty("--pointer-x", `${event.clientX}px`);
-      root.style.setProperty("--pointer-y", `${event.clientY}px`);
+      background = nebula.create(document.body, {
+        image: "/nebula.jpg",
+        speed: 0.8,
+        stars: 0.85,
+        interaction: 0.8,
+        parallax: 0.65,
+        dim: 0.22,
+        focusY: 0.42,
+        maxPixelRatio: 1.75,
+        adaptive: true,
+        respectReducedMotion: true,
+        onFallback: (reason) => {
+          console.error(`Nebula background fallback: ${reason}`);
+        },
+      });
+
+      if (!background) {
+        console.error("The nebula background could not be initialized.");
+      }
     }
+
+    function handleScriptError() {
+      console.error("Could not load the nebula background script.");
+    }
+
+    script.addEventListener("load", initializeBackground, { once: true });
+    script.addEventListener("error", handleScriptError, { once: true });
+    document.head.appendChild(script);
 
     updateProgress();
     window.addEventListener("scroll", updateProgress, { passive: true });
     window.addEventListener("resize", updateProgress);
-    window.addEventListener("pointermove", updatePointer, { passive: true });
 
     return () => {
+      script.removeEventListener("load", initializeBackground);
+      script.removeEventListener("error", handleScriptError);
+      script.remove();
+      background?.destroy();
       window.removeEventListener("scroll", updateProgress);
       window.removeEventListener("resize", updateProgress);
-      window.removeEventListener("pointermove", updatePointer);
     };
   }, []);
 
