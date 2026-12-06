@@ -13,7 +13,7 @@ export function Footer() {
             <Sparkles size={15} className="text-violet-300" aria-hidden="true" />
             {personal.name}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-muted/80">
             A work in progress, somewhere among the stars.
           </p>
         </div>
@@ -21,12 +21,12 @@ export function Footer() {
           <SocialLinks compact />
           <Link
             href="/#top"
-            className="inline-flex items-center gap-2 text-xs text-slate-400 transition hover:text-white"
+            className="inline-flex items-center gap-2 text-xs text-muted transition hover:text-white"
           >
             Back to top <ArrowUp size={14} aria-hidden="true" />
           </Link>
         </div>
-        <p className="text-xs text-slate-600 sm:text-right">
+        <p className="text-xs text-muted/75 sm:text-right">
           © <CurrentYear /> {personal.name}
         </p>
       </div>

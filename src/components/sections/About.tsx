@@ -16,10 +16,10 @@ export function About() {
         >
           <p className="eyebrow">
             <Sparkles size={14} aria-hidden="true" />
-            The person behind the pixels
+            About me
           </p>
           <h2 className="section-title">
-            A little about <span className="gradient-text">my orbit.</span>
+            My background and <span className="accent-text">focus.</span>
           </h2>
         </motion.div>
 
@@ -38,9 +38,9 @@ export function About() {
             </div>
             <div className="relative z-10 mt-12">
               <p className="text-xl font-semibold text-white">{personal.name}</p>
-              <p className="mt-2 text-sm text-slate-400">{personal.role}</p>
-              <p className="mt-2 text-xs text-slate-500">{personal.education}</p>
-              <p className="mt-4 flex items-center gap-2 text-xs text-slate-500">
+              <p className="mt-2 text-sm text-muted">{personal.role}</p>
+              <p className="mt-2 text-xs text-muted/80">{personal.education}</p>
+              <p className="mt-4 flex items-center gap-2 text-xs text-muted/80">
                 <MapPin size={14} aria-hidden="true" />
                 {personal.location}
               </p>

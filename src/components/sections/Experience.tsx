@@ -29,10 +29,10 @@ export function Experience() {
         >
           <p className="eyebrow">
             <Orbit size={14} aria-hidden="true" />
-            The journey so far
+            Education & recognition
           </p>
           <h2 className="section-title">
-            Milestones along the <span className="gradient-text">way.</span>
+            Milestones so <span className="accent-text">far.</span>
           </h2>
         </motion.div>
 
@@ -57,7 +57,7 @@ export function Experience() {
                     <span className="text-[0.65rem] font-semibold uppercase tracking-[0.17em] text-violet-300">
                       {entry.kind}
                     </span>
-                    <span className="font-mono text-xs text-slate-500">
+                    <span className="font-mono text-xs text-muted/80">
                       {entry.period}
                     </span>
                   </div>
@@ -67,7 +67,7 @@ export function Experience() {
                   <p className="mt-1 text-sm text-sky-200/80">
                     {entry.organization}
                   </p>
-                  <p className="mt-3 text-sm leading-6 text-slate-400">
+                  <p className="mt-3 text-sm leading-6 text-muted">
                     {entry.description}
                   </p>
                 </motion.article>
@@ -80,7 +80,7 @@ export function Experience() {
               <p className="text-lg font-semibold text-slate-100">
                 The journey is just beginning.
               </p>
-              <p className="mt-2 max-w-xl text-sm leading-6 text-slate-400">
+              <p className="mt-2 max-w-xl text-sm leading-6 text-muted">
                 Add education, work, training, or extracurricular milestones to
                 the experience data file when you’re ready.
               </p>

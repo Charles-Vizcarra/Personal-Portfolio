@@ -28,15 +28,15 @@ export function Skills() {
           <div>
             <p className="eyebrow">
               <span className="size-1.5 rounded-full bg-sky-300 shadow-[0_0_10px_#7dd3fc]" />
-              My technical constellation
+              Skills & tools
             </p>
             <h2 className="section-title">
-              Tools for the <span className="gradient-text">journey.</span>
+              What I work <span className="accent-text">with.</span>
             </h2>
           </div>
-          <p className="max-w-sm text-sm leading-6 text-slate-400">
-            A clear picture of my skills matters more than a long list. These
-            groups are ready for the tools and technologies I’ve actually used.
+          <p className="max-w-sm text-sm leading-6 text-muted">
+            Tools and areas I’ve applied across academic and collaborative
+            projects, from application development to design and AI.
           </p>
         </motion.div>
 
@@ -57,14 +57,14 @@ export function Skills() {
                   <span className="grid size-10 place-items-center rounded-xl border border-violet-200/15 bg-violet-300/[0.08] text-violet-200 transition group-hover:bg-violet-300/[0.14]">
                     <Icon size={18} aria-hidden="true" />
                   </span>
-                  <span className="font-mono text-[0.62rem] tracking-[0.18em] text-slate-600">
+                  <span className="font-mono text-[0.62rem] tracking-[0.18em] text-muted/75">
                     0{index + 1}
                   </span>
                 </div>
                 <h3 className="mt-5 text-base font-semibold text-slate-100">
                   {group.name}
                 </h3>
-                <p className="mt-2 min-h-10 text-sm leading-6 text-slate-400">
+                <p className="mt-2 min-h-10 text-sm leading-6 text-muted">
                   {group.description}
                 </p>
                 <div className="mt-4 flex min-h-7 flex-wrap gap-2">
@@ -78,7 +78,7 @@ export function Skills() {
                       </span>
                     ))
                   ) : (
-                    <span className="text-xs text-slate-600">
+                    <span className="text-xs text-muted/80">
                       Add tools in src/data/skills.ts
                     </span>
                   )}

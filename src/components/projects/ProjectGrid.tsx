@@ -34,7 +34,7 @@ export function ProjectGrid() {
             className={`rounded-full border px-4 py-2 text-xs font-medium transition ${
               activeCategory === category
                 ? "border-violet-300/35 bg-violet-400/15 text-violet-100"
-                : "border-white/10 bg-white/[0.025] text-slate-400 hover:border-white/20 hover:text-white"
+                : "border-white/10 bg-white/[0.025] text-muted hover:border-white/20 hover:text-white"
             }`}
           >
             {category}
@@ -69,7 +69,7 @@ export function ProjectGrid() {
                         {project.category}
                       </p>
                       {project.period && (
-                        <span className="text-[0.65rem] text-slate-500">
+                        <span className="text-[0.65rem] text-muted/80">
                           {project.period}
                         </span>
                       )}
@@ -81,13 +81,13 @@ export function ProjectGrid() {
                   <Link
                     href={`/projects/${project.slug}`}
                     aria-label={`Open ${project.title} details`}
-                    className="grid size-9 shrink-0 place-items-center rounded-full border border-white/10 text-slate-400 transition hover:border-violet-200/40 hover:text-white"
+                    className="grid size-9 shrink-0 place-items-center rounded-full border border-white/10 text-muted transition hover:border-violet-200/40 hover:text-white"
                   >
                     <ArrowUpRight size={16} aria-hidden="true" />
                   </Link>
                 </div>
 
-                <p className="mt-3 flex-1 text-sm leading-6 text-slate-400">
+                <p className="mt-3 flex-1 text-sm leading-6 text-muted">
                   {project.description}
                 </p>
 
@@ -114,7 +114,7 @@ export function ProjectGrid() {
                       href={project.github}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 text-xs text-slate-400 transition hover:text-white"
+                      className="inline-flex items-center gap-1.5 text-xs text-muted transition hover:text-white"
                     >
                       <CodeXml size={14} aria-hidden="true" />
                       Source

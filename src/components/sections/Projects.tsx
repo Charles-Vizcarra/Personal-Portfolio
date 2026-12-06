@@ -16,16 +16,15 @@ export function Projects() {
         >
           <p className="eyebrow">
             <Sparkles size={14} aria-hidden="true" />
-            Selected transmissions
+            Selected work
           </p>
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <h2 className="section-title">
-              Projects from my{" "}
-              <span className="gradient-text">digital universe.</span>
+              Projects I’ve <span className="accent-text">worked on.</span>
             </h2>
-            <p className="max-w-sm pb-1 text-sm leading-6 text-slate-400">
+            <p className="max-w-sm pb-1 text-sm leading-6 text-muted">
               Academic and collaborative work across web development, AI,
-              design, game development, and community technology.
+              design, games, and community technology.
             </p>
           </div>
         </motion.div>

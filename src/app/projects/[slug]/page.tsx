@@ -51,7 +51,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
       <main className="page-shell min-h-screen pb-20 pt-28 sm:pt-36">
         <Link
           href="/#projects"
-          className="inline-flex items-center gap-2 text-sm text-slate-400 transition hover:text-white"
+          className="inline-flex items-center gap-2 text-sm text-muted transition hover:text-white"
         >
           <ArrowLeft size={16} aria-hidden="true" />
           Back to projects
@@ -63,11 +63,11 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
               <Sparkles size={14} aria-hidden="true" />
               {project.category}
             </p>
-            <h1 className="gradient-text mt-4 text-4xl font-semibold tracking-[-0.06em] sm:text-6xl">
+            <h1 className="mt-4 text-4xl font-semibold tracking-[-0.06em] text-white sm:text-6xl">
               {project.title}
             </h1>
             {project.period && (
-              <p className="mt-3 font-mono text-xs tracking-wide text-slate-500">
+              <p className="mt-3 font-mono text-xs tracking-wide text-muted/80">
                 {project.period}
               </p>
             )}
@@ -122,7 +122,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
               <p className="eyebrow">A closer look</p>
               <h2
                 id="project-gallery-heading"
-                className="gradient-text mt-3 text-3xl font-semibold tracking-[-0.05em] sm:text-4xl"
+                className="accent-text mt-3 text-3xl font-semibold tracking-[-0.05em] sm:text-4xl"
               >
                 {project.galleryTitle ?? "A closer look"}
               </h2>

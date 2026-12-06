@@ -17,14 +17,14 @@ export function Contact() {
         >
           <p className="eyebrow">
             <Sparkles size={14} aria-hidden="true" />
-            Establish a connection
+            Get in touch
           </p>
           <h2 className="section-title">
-            Have something in <span className="gradient-text">mind?</span>
+            Have a project or{" "}
+            <span className="accent-text">question?</span>
           </h2>
-          <p className="mt-4 max-w-xl text-sm leading-7 text-slate-400 sm:text-base">
-            Have a project, question, or idea to share? Reach out directly or
-            find me across the web.
+          <p className="mt-4 max-w-xl text-sm leading-7 text-muted sm:text-base">
+            Reach out directly or connect with me across the web.
           </p>
         </motion.div>
 
@@ -42,7 +42,7 @@ export function Contact() {
             <h3 className="mt-6 text-xl font-semibold text-white">
               Find me across the web
             </h3>
-            <p className="mt-3 text-sm leading-6 text-slate-400">
+            <p className="mt-3 text-sm leading-6 text-muted">
               <a
                 className="text-sky-200 underline decoration-sky-200/30 underline-offset-4 hover:text-white"
                 href={`mailto:${personal.email}`}

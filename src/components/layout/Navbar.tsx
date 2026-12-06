@@ -8,9 +8,9 @@ import { personal } from "@/data/personal";
 import { SocialLinks } from "@/components/layout/SocialLinks";
 
 const navigation = [
+  { label: "Projects", href: "/#projects", id: "projects" },
   { label: "About", href: "/#about", id: "about" },
   { label: "Skills", href: "/#skills", id: "skills" },
-  { label: "Projects", href: "/#projects", id: "projects" },
   { label: "Journey", href: "/#journey", id: "journey" },
   { label: "Contact", href: "/#contact", id: "contact" },
 ];
@@ -18,8 +18,16 @@ const navigation = [
 export function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("");
+  const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
+    function updateHeader() {
+      setIsScrolled(window.scrollY > 24);
+    }
+
+    updateHeader();
+    window.addEventListener("scroll", updateHeader, { passive: true });
+
     const sections = navigation
       .map(({ id }) => document.getElementById(id))
       .filter((section): section is HTMLElement => section !== null);
@@ -38,7 +46,10 @@ export function Navbar() {
     );
 
     sections.forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", updateHeader);
+    };
   }, []);
 
   function closeMenu() {
@@ -46,9 +57,17 @@ export function Navbar() {
   }
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-white/[0.06] bg-[#050816]/75 backdrop-blur-xl">
+    <header
+      className={`fixed inset-x-0 top-0 z-50 border-b transition-all duration-300 ${
+        isScrolled
+          ? "border-white/10 bg-[#080b1b]/65 shadow-[0_8px_32px_rgba(0,0,0,0.2)] backdrop-blur-2xl"
+          : "border-white/[0.06] bg-[#050816]/90 backdrop-blur-sm"
+      }`}
+    >
       <nav
-        className="page-shell flex h-[4.5rem] items-center justify-between"
+        className={`page-shell flex items-center justify-between transition-[height] duration-300 ${
+          isScrolled ? "h-14" : "h-[4.5rem]"
+        }`}
         aria-label="Main navigation"
       >
         <Link
@@ -57,7 +76,11 @@ export function Navbar() {
           aria-label={`${personal.name} home`}
           onClick={closeMenu}
         >
-          <span className="grid size-9 place-items-center rounded-xl border border-violet-300/30 bg-violet-400/10 font-mono text-xs font-bold tracking-widest text-violet-100 shadow-[0_0_24px_rgba(139,92,246,0.12)]">
+          <span
+            className={`grid place-items-center rounded-xl border border-violet-300/30 bg-violet-400/10 font-mono text-xs font-bold tracking-widest text-violet-100 shadow-[0_0_24px_rgba(139,92,246,0.12)] transition-[width,height] duration-300 ${
+              isScrolled ? "size-8" : "size-9"
+            }`}
+          >
             {personal.initials}
           </span>
           <span className="hidden text-sm font-semibold tracking-wide text-white sm:inline">
@@ -65,13 +88,19 @@ export function Navbar() {
           </span>
         </Link>
 
-        <div className="hidden items-center gap-1 rounded-full border border-white/10 bg-white/[0.035] p-1 md:flex">
+        <div
+          className={`hidden items-center gap-1 rounded-full border border-white/10 bg-white/[0.035] md:flex ${
+            isScrolled ? "p-0.5" : "p-1"
+          }`}
+        >
           {navigation.map((item) => (
             <Link
               key={item.id}
               href={item.href}
               aria-current={activeSection === item.id ? "location" : undefined}
-              className={`rounded-full px-3.5 py-2 text-xs font-medium transition ${
+              className={`rounded-full text-xs font-medium transition ${
+                isScrolled ? "px-3 py-1.5" : "px-3.5 py-2"
+              } ${
                 activeSection === item.id
                   ? "bg-violet-400/15 text-violet-100"
                   : "text-slate-300 hover:bg-white/[0.06] hover:text-white"
@@ -88,7 +117,9 @@ export function Navbar() {
 
         <button
           type="button"
-          className="grid size-10 place-items-center rounded-full border border-white/10 text-slate-100 md:hidden"
+          className={`grid place-items-center rounded-full border border-white/10 text-slate-100 transition-[width,height] duration-300 md:hidden ${
+            isScrolled ? "size-9" : "size-10"
+          }`}
           aria-label={menuOpen ? "Close menu" : "Open menu"}
           aria-expanded={menuOpen}
           aria-controls="mobile-navigation"

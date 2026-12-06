@@ -8,10 +8,10 @@ export default function NotFound() {
         <Orbit size={28} aria-hidden="true" />
       </span>
       <p className="eyebrow mt-7">Signal not found</p>
-      <h1 className="gradient-text mt-3 text-5xl font-semibold tracking-[-0.06em]">
+      <h1 className="mt-3 text-5xl font-semibold tracking-[-0.06em] text-white">
         Lost in space?
       </h1>
-      <p className="mt-4 max-w-md text-sm leading-6 text-slate-400">
+      <p className="mt-4 max-w-md text-sm leading-6 text-muted">
         This page isn’t in the current flight plan. Head back to the portfolio
         and continue exploring.
       </p>

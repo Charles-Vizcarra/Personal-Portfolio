@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { MotionConfig } from "motion/react";
+import { ReactLenis } from "lenis/react";
 import "./globals.css";
+import "lenis/dist/lenis.css";
 import { personal } from "@/data/personal";
 import { CosmicEffects } from "@/components/layout/CosmicEffects";
 
@@ -57,7 +59,18 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body>
-        <MotionConfig reducedMotion="user">{children}</MotionConfig>
+        <MotionConfig reducedMotion="user">
+          <ReactLenis
+            root
+            options={{
+              anchors: { offset: -96 },
+              respectReducedMotion: true,
+              stopInertiaOnNavigate: true,
+            }}
+          >
+            {children}
+          </ReactLenis>
+        </MotionConfig>
         <CosmicEffects />
       </body>
     </html>
