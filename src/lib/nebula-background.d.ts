@@ -1,7 +1,16 @@
 export interface NebulaBackgroundOptions {
   image: string;
+  volume?: number;
+  depth?: number;
+  focus?: number;
   speed?: number;
+  distortion?: number;
+  cloudWander?: number;
   stars?: number;
+  starCount?: number | null;
+  starDrift?: number;
+  evade?: number;
+  evadeRadius?: number;
   interaction?: number;
   parallax?: number;
   dim?: number;
@@ -9,8 +18,9 @@ export interface NebulaBackgroundOptions {
   maxPixelRatio?: number;
   adaptive?: boolean;
   respectReducedMotion?: boolean;
-  onReady?: () => void;
-  onFallback?: (reason: string) => void;
+  zIndex?: number;
+  onReady?: (() => void) | null;
+  onFallback?: ((reason: string) => void) | null;
 }
 
 export interface NebulaBackgroundHandle {

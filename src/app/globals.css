@@ -38,19 +38,6 @@ body {
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
-body::before {
-  position: fixed;
-  z-index: 0;
-  inset: 0;
-  pointer-events: none;
-  content: "";
-  background: linear-gradient(
-    180deg,
-    rgba(7, 5, 17, 0.1),
-    rgba(7, 5, 17, 0.28)
-  );
-}
-
 body > header {
   position: fixed;
   z-index: 50;

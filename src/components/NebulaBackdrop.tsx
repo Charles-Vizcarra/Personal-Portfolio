@@ -21,15 +21,7 @@ export function NebulaBackdrop({ dim = 0.2 }: NebulaBackdropProps) {
 
         background = nebula.create(document.body, {
           image: "/nebula.jpg",
-          speed: 0.8,
-          stars: 0.85,
-          interaction: 0.8,
-          parallax: 0.65,
           dim,
-          focusY: 0.42,
-          maxPixelRatio: 1.75,
-          adaptive: true,
-          respectReducedMotion: true,
           onFallback: (reason) => {
             console.error(`Nebula background fallback: ${reason}`);
           },
