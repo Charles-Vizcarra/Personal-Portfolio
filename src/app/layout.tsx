@@ -6,6 +6,7 @@ import "./globals.css";
 import "lenis/dist/lenis.css";
 import { personal } from "@/data/personal";
 import { CosmicEffects } from "@/components/layout/CosmicEffects";
+import { NebulaBackdrop } from "@/components/NebulaBackdrop";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -59,6 +60,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body>
+        <NebulaBackdrop dim={0.2} />
         <MotionConfig reducedMotion="user">
           <ReactLenis
             root

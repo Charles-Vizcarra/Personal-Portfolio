@@ -28,18 +28,12 @@
 html {
   scroll-behavior: auto;
   scroll-padding-top: 6rem;
-  background: var(--background);
 }
 
 body {
   isolation: isolate;
   min-height: 100vh;
   overflow-x: hidden;
-  background:
-    radial-gradient(ellipse at 12% 15%, rgba(136, 60, 190, 0.19), transparent 36rem),
-    radial-gradient(ellipse at 78% 39%, rgba(88, 52, 164, 0.14), transparent 42rem),
-    linear-gradient(155deg, transparent 12%, rgba(109, 57, 155, 0.055) 33%, rgba(65, 50, 127, 0.08) 47%, transparent 69%),
-    var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }

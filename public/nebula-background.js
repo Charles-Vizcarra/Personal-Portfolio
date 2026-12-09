@@ -2,14 +2,17 @@
  * NebulaBackground
  * Animated, interactive WebGL background built from a nebula image.
  *
- *  - The nebula drifts subtly, with localized cursor distortion while hovering
- *  - Three parallax star layers drift and twinkle
- *  - Cursor / touch: lens distortion, parallax, star dispersal and a light ripple
+ *  - The clouds are 16 soft pieces that wander on their own and slide away
+ *    from the cursor, on top of a slow flowing distortion.
+ *  - The stars are individual particles that drift freely, twinkle, and
+ *    scatter when the cursor gets close.
+ *  - Click or tap: a ripple plus a burst that shoves nearby clouds and stars.
  *  - Pauses when hidden or off-screen, respects prefers-reduced-motion,
- *    lowers resolution automatically on slow GPUs, and falls back to a static
- *    image if WebGL or the image is unavailable.
+ *    lowers resolution automatically on slow GPUs, and falls back to a plain
+ *    CSS background if WebGL or the image is unavailable.
  *
- * No dependencies.
+ * No dependencies. The image should be the nebula WITHOUT stars
+ * (they are drawn as particles).
  *
  * Usage:
  *   <script src="nebula-background.js"></script>
@@ -29,8 +32,14 @@
   var DEFAULTS = {
     image: null,            // URL of the nebula image (required)
     speed: 1,               // overall animation speed (0 = frozen)
-    stars: 1,               // star brightness / amount (0 = off)
-    interaction: 1,         // strength of the pointer effects (0 = off)
+    distortion: 1,          // how much the clouds bend and flow
+    cloudWander: 1,         // how far the cloud pieces roam on their own
+    stars: 1,               // star brightness (0 = no stars)
+    starCount: null,        // number of stars (null = automatic from screen size)
+    starDrift: 1,           // how fast stars float around
+    evade: 1,               // how strongly clouds and stars dodge the cursor (0 = off)
+    evadeRadius: 1,         // size of the area around the cursor that things dodge
+    interaction: 1,         // strength of the glow, ripple and click burst (0 = off)
     parallax: 1,            // how much layers shift with the pointer
     dim: 0.1,               // 0 to 1, darkens the whole background so text stays readable
     focusY: 0.42,           // 0 to 1, which part of the image stays in view on wide screens
@@ -42,12 +51,18 @@
     onFallback: null
   };
 
-  var VERT = [
+  var NB = 16;              // cloud pieces (4 x 4 grid)
+  var MAX_STARS = 700;
+  var STRIDE = 7;           // floats per star: x y | size bright phase tint | depth
+
+  // ---------------------------------------------------------------- shaders
+
+  var VERT_C = [
     'attribute vec2 aPos;',
     'void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }'
   ].join('\n');
 
-  var FRAG = [
+  var FRAG_C = [
     '#ifdef GL_FRAGMENT_PRECISION_HIGH',
     'precision highp float;',
     '#else',
@@ -57,16 +72,16 @@
     'uniform vec2 uRes;',
     'uniform vec2 uImg;',
     'uniform float uTime;',
-    'uniform float uDpr;',
     'uniform vec2 uMouse;',
-    'uniform vec2 uVel;',
     'uniform float uActive;',
     'uniform vec2 uParallax;',
     'uniform vec3 uRipple;',
+    'uniform float uDistort;',
     'uniform float uPush;',
-    'uniform float uStars;',
     'uniform float uDim;',
     'uniform float uFocus;',
+    'uniform vec4 uBlob[' + NB + '];',
+    'uniform float uBlobR;',
 
     'float hash21(vec2 p){',
     '  p = fract(p * vec2(123.34, 456.21));',
@@ -97,39 +112,6 @@
     '  return v;',
     '}',
 
-    // three layers of stars: small and slow at the back, larger and faster at the front
-    'vec3 stars(vec2 fragPx, vec2 mousePx, float t){',
-    '  vec3 acc = vec3(0.0);',
-    '  for (int i = 0; i < 3; i++) {',
-    '    float fi = float(i);',
-    '    float cell = (46.0 + fi * 38.0) * uDpr;',
-    '    float depth = 0.4 + fi * 0.5;',
-    '    vec2 pos = fragPx;',
-    '    vec2 dpx = fragPx - mousePx;',
-    '    float rr = length(dpx) / uRes.y;',
-    '    pos += normalize(dpx + 0.001) * exp(-rr * rr * 40.0) * uActive * 30.0 * uDpr * depth * uPush;',
-    '    pos += vec2(1.0, 0.35) * t * (5.0 + fi * 5.0) * uDpr;',
-    '    pos -= uParallax * 30.0 * depth * uDpr;',
-    '    vec2 g = pos / cell;',
-    '    vec2 id = floor(g);',
-    '    vec2 f = fract(g);',
-    '    float h = hash21(id + fi * 17.0);',
-    '    float prob = (0.24 - fi * 0.07) * min(uStars, 1.5);',
-    '    float present = step(1.0 - prob, h);',
-    '    vec2 o = vec2(hash21(id + 3.1 + fi), hash21(id + 9.7 + fi)) * 0.6 + 0.2;',
-    '    float d = length(f - o) * cell;',
-    '    float rad = (0.7 + fi * 0.55) * uDpr;',
-    '    float tw = 0.55 + 0.45 * sin(t * (0.8 + 2.2 * hash21(id + 5.5)) + h * 40.0);',
-    '    float core = smoothstep(rad * 1.4, 0.0, d);',
-    '    float glow = exp(-(d * d) / (rad * rad * 9.0)) * 0.35;',
-    '    float hb = hash21(id * 1.7 + 11.0 + fi);',
-    '    float br = (core + glow) * tw * present * (0.55 + 0.9 * hb);',
-    '    vec3 tint = mix(vec3(1.0, 0.96, 0.92), vec3(0.72, 0.66, 1.0), fract(h * 53.1));',
-    '    acc += tint * br;',
-    '  }',
-    '  return acc * uStars;',
-    '}',
-
     'void main(){',
     '  vec2 frag = gl_FragCoord.xy;',
     '  vec2 uv = frag / uRes;',
@@ -137,35 +119,43 @@
     '  vec2 p = vec2(uv.x * asp, uv.y);',
     '  float t = uTime;',
 
-    // pointer, in the same aspect-corrected space
     '  vec2 m = vec2(uMouse.x * asp, uMouse.y);',
     '  vec2 dm = p - m;',
     '  float fall = exp(-dot(dm, dm) * 14.0) * uActive;',
 
-    // cloud flow: two layers of domain warping
+    // slow flowing distortion (domain warping)
     '  vec2 q = vec2(fbm(p * 1.6 + vec2(0.0, t * 0.045)), fbm(p * 1.6 + vec2(5.2, -t * 0.04)));',
     '  vec2 w = vec2(fbm(p * 2.4 + 2.2 * q + vec2(1.7, 9.2) + t * 0.03),',
     '                fbm(p * 2.4 + 2.2 * q + vec2(8.3, 2.8) - t * 0.032));',
     '  vec2 flow = w - 0.5;',
+    '  vec2 disp = flow * 0.06 * uDistort;',
 
-    // Warp only near the pointer, and only while it is over the page.
-    '  vec2 disp = -dm * fall * 0.22 * uPush;',
-    '  disp -= uVel * fall * 0.03 * uPush;',
+    // the cloud pieces: each one carries the image around it along with it
+    '  vec2 acc = vec2(0.0);',
+    '  float ws = 0.0;',
+    '  for (int i = 0; i < ' + NB + '; i++) {',
+    '    vec4 b = uBlob[i];',
+    '    vec2 d = p - b.xy;',
+    '    float wt = exp(-dot(d, d) / (uBlobR * uBlobR));',
+    '    acc += wt * b.zw;',
+    '    ws += wt;',
+    '  }',
+    '  vec2 blob = acc / (ws + 0.3);',
+    '  disp -= blob;',
 
-    // A click ripple also bends the image briefly as it expands.
+    // click / tap ripple
     '  float age = t - uRipple.z;',
     '  float on = step(0.0, age) * step(age, 3.0);',
-    '  vec2 rippleWarpDelta = p - vec2(uRipple.x * asp, uRipple.y);',
-    '  float rippleWarpDistance = length(rippleWarpDelta);',
-    '  float rippleWarpFront = age * 0.55;',
-    '  float rippleWave = sin((rippleWarpDistance - rippleWarpFront) * 34.0)',
-      ' * exp(-abs(rippleWarpDistance - rippleWarpFront) * 10.0) * exp(-age * 1.4) * on;',
-    '  disp += normalize(rippleWarpDelta + 0.0001) * rippleWave * 0.018 * uPush;',
+    '  vec2 dr = p - vec2(uRipple.x * asp, uRipple.y);',
+    '  float rd = length(dr);',
+    '  float front = age * 0.55;',
+    '  float wave = sin((rd - front) * 34.0) * exp(-abs(rd - front) * 10.0) * exp(-age * 1.4) * on;',
+    '  disp += normalize(dr + 0.0001) * wave * 0.018 * uPush;',
 
-    // Keep ambient motion to a tiny whole-image drift; cursor deformation stays local.
+    // sample the image, covering the screen, mirrored at the edges
     '  vec2 suv = uv + vec2(disp.x / asp, disp.y);',
     '  suv += uParallax * 0.012 + vec2(sin(t * 0.05), cos(t * 0.04)) * 0.006;',
-    '  vec2 size = uImg * max(uRes.x / uImg.x, uRes.y / uImg.y) * 1.08;',
+    '  vec2 size = uImg * max(uRes.x / uImg.x, uRes.y / uImg.y) * 1.12;',
     '  vec2 halfWin = (uRes / size) * 0.5;',
     '  vec2 center = vec2(0.5, clamp(uFocus, halfWin.y, 1.0 - halfWin.y));',
     '  vec2 iuv = (suv - 0.5) * uRes / size + center;',
@@ -175,23 +165,12 @@
 
     // moving light inside the clouds + fine detail so wide screens do not look soft
     '  float breathe = fbm(p * 1.3 + vec2(t * 0.05, -t * 0.03));',
-    '  col *= 0.9 + 0.2 * breathe;',
+    '  col *= 0.8 + 0.55 * breathe;',
     '  float det = fbm(p * 7.0 + flow * 4.0 + t * 0.02);',
-    '  col *= 0.95 + 0.1 * det;',
+    '  col *= 0.88 + 0.3 * det;',
 
     // glow under the cursor
     '  col += vec3(0.55, 0.25, 0.9) * fall * (0.04 + lum * 0.5) * uPush;',
-
-    // stars on top
-    '  col += stars(frag, uMouse * uRes, t);',
-
-    // Click ripple is a light pulse, not a displacement of the background image.
-    '  float rippleAge = t - uRipple.z;',
-    '  float rippleOn = step(0.0, rippleAge) * step(rippleAge, 3.0);',
-    '  vec2 rippleDelta = p - vec2(uRipple.x * asp, uRipple.y);',
-    '  float rippleRadius = rippleAge * 0.55;',
-    '  float rippleGlow = exp(-abs(length(rippleDelta) - rippleRadius) * 42.0) * exp(-rippleAge * 1.4) * rippleOn;',
-    '  col += vec3(0.55, 0.25, 0.9) * rippleGlow * 0.16 * uPush;',
 
     // vignette, dimming, grain
     '  float vig = smoothstep(1.25, 0.35, length((uv - 0.5) * vec2(asp * 0.9, 1.1)));',
@@ -201,6 +180,44 @@
     '  gl_FragColor = vec4(col, 1.0);',
     '}'
   ].join('\n');
+
+  var VERT_S = [
+    'attribute vec2 aPos;',
+    'attribute vec4 aA;',          // size, brightness, phase, tint
+    'attribute float aDepth;',
+    'uniform float uTime;',
+    'uniform float uDpr;',
+    'uniform float uStars;',
+    'uniform float uMaxPoint;',
+    'uniform vec2 uParallax;',
+    'varying float vB;',
+    'varying vec3 vC;',
+    'void main(){',
+    '  vec2 pos = aPos + uParallax * aDepth * 0.02;',
+    '  gl_Position = vec4(pos * 2.0 - 1.0, 0.0, 1.0);',
+    '  float tw = 0.6 + 0.4 * sin(uTime * (0.9 + 2.0 * fract(aA.z * 7.31)) + aA.z * 40.0);',
+    '  gl_PointSize = min(aA.x * uDpr * 4.0 * (0.9 + 0.2 * tw), uMaxPoint);',
+    '  vB = aA.y * tw * uStars;',
+    '  vC = mix(vec3(1.0, 0.96, 0.92), vec3(0.72, 0.66, 1.0), aA.w);',
+    '}'
+  ].join('\n');
+
+  var FRAG_S = [
+    'precision mediump float;',
+    'varying float vB;',
+    'varying vec3 vC;',
+    'void main(){',
+    '  vec2 c = gl_PointCoord * 2.0 - 1.0;',
+    '  float d = length(c);',
+    '  if (d > 1.0) discard;',
+    '  float core = exp(-d * d * 14.0);',
+    '  float glow = exp(-d * d * 3.5) * 0.35;',
+    '  float a = (core + glow) * (1.0 - smoothstep(0.8, 1.0, d));',
+    '  gl_FragColor = vec4(vC * vB * a, 1.0);',
+    '}'
+  ].join('\n');
+
+  // ---------------------------------------------------------------- helpers
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
@@ -244,15 +261,74 @@
     host.insertBefore(canvas, host.firstChild);
 
     // ----- state -----
-    var gl = null, prog = null, buf = null, tex = null, U = {};
+    var gl = null, progC = null, progS = null, bufC = null, bufS = null, tex = null;
+    var UC = {}, US = {}, maxPoint = 64;
     var img = null, imgW = 1, imgH = 1;
     var raf = 0, running = false, destroyed = false, visible = true;
     var time = 3, last = 0;
     var quality = 1, frameCount = 0, accum = 0;
     var reduced = false;
-    var pt = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, vx: 0, vy: 0, active: 0, targetActive: 0, px: 0, py: 0 };
+    var pt = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, active: 0, targetActive: 0 };
     var ripple = { x: 0.5, y: 0.5, t: -100 };
     var fellBack = false;
+
+    // stars: positions in uv (0..1), velocities in aspect-corrected units per second
+    var sd = new Float32Array(MAX_STARS * STRIDE);
+    var sv = new Float32Array(MAX_STARS * 6);   // vx vy | base speed, base angle, wobble, wobble phase
+    var nStars = 0;
+
+    // cloud pieces
+    var blobHome = new Float32Array(NB * 2);   // uv
+    var blobOff = new Float32Array(NB * 2);    // offset, aspect-corrected units
+    var blobVel = new Float32Array(NB * 2);
+    var blobPh = new Float32Array(NB * 4);
+    var blobData = new Float32Array(NB * 4);
+    (function initBlobs() {
+      for (var r = 0; r < 4; r++) {
+        for (var c = 0; c < 4; c++) {
+          var i = r * 4 + c;
+          blobHome[i * 2] = (c + 0.5 + (Math.random() - 0.5) * 0.7) / 4;
+          blobHome[i * 2 + 1] = (r + 0.5 + (Math.random() - 0.5) * 0.7) / 4;
+          for (var j = 0; j < 4; j++) blobPh[i * 4 + j] = Math.random();
+        }
+      }
+    })();
+
+    function initStar(i, anywhere) {
+      var depth = 0.25 + 0.75 * Math.pow(Math.random(), 2.0);
+      var b = i * STRIDE;
+      sd[b] = Math.random();
+      sd[b + 1] = Math.random();
+      sd[b + 2] = 0.55 + depth * 1.5;                         // size in css px
+      sd[b + 3] = (0.35 + 0.65 * Math.random()) * (0.5 + 0.5 * depth);
+      sd[b + 4] = Math.random();                              // twinkle phase
+      sd[b + 5] = Math.random();                              // tint
+      sd[b + 6] = depth;
+      var v = i * 6;
+      sv[v] = sv[v + 1] = 0;
+      sv[v + 2] = (0.008 + 0.03 * depth) * (0.6 + 0.8 * Math.random());
+      sv[v + 3] = Math.random() * Math.PI * 2;
+      sv[v + 4] = 0.6 + Math.random() * 1.2;
+      sv[v + 5] = Math.random() * 6.28;
+      if (!anywhere) { sd[b] = Math.random(); sd[b + 1] = Math.random(); }
+      var ang = sv[v + 3];
+      sv[v] = Math.cos(ang) * sv[v + 2];
+      sv[v + 1] = Math.sin(ang) * sv[v + 2];
+    }
+
+    function setStarCount() {
+      var want;
+      if (typeof o.starCount === 'number') {
+        want = o.starCount;
+      } else {
+        var area = Math.max(1, canvas.clientWidth * canvas.clientHeight);
+        want = Math.round(area / (1280 * 720) * 260);
+      }
+      want = clamp(Math.round(want), 0, MAX_STARS);
+      if (!(typeof o.starCount === 'number')) want = clamp(want, 120, MAX_STARS);
+      for (var i = nStars; i < want; i++) initStar(i, true);
+      nStars = want;
+    }
 
     // ----- fallback -----
     function fallback(reason) {
@@ -281,30 +357,42 @@
       return s;
     }
 
+    function makeProgram(vsrc, fsrc, attribs) {
+      var p = gl.createProgram();
+      gl.attachShader(p, compile(gl.VERTEX_SHADER, vsrc));
+      gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fsrc));
+      for (var i = 0; i < attribs.length; i++) gl.bindAttribLocation(p, i, attribs[i]);
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+      return p;
+    }
+
+    function uniforms(p, names, out) {
+      for (var i = 0; i < names.length; i++) out[names[i]] = gl.getUniformLocation(p, names[i]);
+    }
+
     function initGL() {
       var attrs = { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' };
       gl = canvas.getContext('webgl', attrs) || canvas.getContext('experimental-webgl', attrs);
       if (!gl) throw new Error('WebGL not available');
 
-      var vs = compile(gl.VERTEX_SHADER, VERT);
-      var fs = compile(gl.FRAGMENT_SHADER, FRAG);
-      prog = gl.createProgram();
-      gl.attachShader(prog, vs);
-      gl.attachShader(prog, fs);
-      gl.linkProgram(prog);
-      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-      gl.useProgram(prog);
+      progC = makeProgram(VERT_C, FRAG_C, ['aPos']);
+      progS = makeProgram(VERT_S, FRAG_S, ['aPos', 'aA', 'aDepth']);
 
-      buf = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      bufC = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufC);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-      var loc = gl.getAttribLocation(prog, 'aPos');
-      gl.enableVertexAttribArray(loc);
-      gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 
-      var names = ['uTex', 'uRes', 'uImg', 'uTime', 'uDpr', 'uMouse', 'uVel', 'uActive', 'uParallax',
-                   'uRipple', 'uPush', 'uStars', 'uDim', 'uFocus'];
-      for (var i = 0; i < names.length; i++) U[names[i]] = gl.getUniformLocation(prog, names[i]);
+      bufS = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufS);
+      gl.bufferData(gl.ARRAY_BUFFER, sd.byteLength, gl.DYNAMIC_DRAW);
+
+      uniforms(progC, ['uTex', 'uRes', 'uImg', 'uTime', 'uMouse', 'uActive', 'uParallax', 'uRipple',
+                       'uDistort', 'uPush', 'uDim', 'uFocus', 'uBlob', 'uBlobR'], UC);
+      uniforms(progS, ['uTime', 'uDpr', 'uStars', 'uMaxPoint', 'uParallax'], US);
+
+      var range = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE);
+      maxPoint = range && range[1] ? range[1] : 64;
     }
 
     function uploadTexture() {
@@ -321,6 +409,7 @@
       imgW = src.width || img.naturalWidth;
       imgH = src.height || img.naturalHeight;
       tex = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src);
@@ -345,6 +434,121 @@
         canvas.height = h;
       }
       gl.viewport(0, 0, w, h);
+      setStarCount();
+    }
+
+    // ----- simulation -----
+    function aspect() { return canvas.width / Math.max(1, canvas.height); }
+
+    function simulate(dt) {
+      var asp = aspect();
+      var mx = pt.x * asp, my = pt.y;
+      var act = pt.active;
+      var evade = o.evade * (reduced && o.respectReducedMotion ? 0 : 1);
+      var rScale = o.evadeRadius;
+
+      // cloud pieces: wander + spring back + dodge the cursor
+      var Rf = 0.36 * rScale;
+      var amp = 0.045 * o.cloudWander;
+      var maxOff = 0.3;
+      var i, j;
+      for (i = 0; i < NB; i++) {
+        var hx = blobHome[i * 2] * asp, hy = blobHome[i * 2 + 1];
+        var ox = blobOff[i * 2], oy = blobOff[i * 2 + 1];
+        var vx = blobVel[i * 2], vy = blobVel[i * 2 + 1];
+        var ph = i * 4;
+        var tx = amp * Math.sin(time * 0.13 * (1 + blobPh[ph]) + blobPh[ph + 1] * 6.28);
+        var ty = amp * Math.cos(time * 0.11 * (1 + blobPh[ph + 2]) + blobPh[ph + 3] * 6.28);
+        var ax = 2.2 * (tx - ox) - 2.4 * vx;
+        var ay = 2.2 * (ty - oy) - 2.4 * vy;
+        if (act > 0.01 && evade > 0) {
+          var dx = hx + ox - mx, dy = hy + oy - my;
+          var d = Math.sqrt(dx * dx + dy * dy);
+          if (d < Rf) {
+            var f = 1 - d / Rf;
+            f = f * f * 1.6 * evade * act;
+            if (d < 1e-4) { dx = Math.cos(i); dy = Math.sin(i); d = 1; }
+            ax += dx / d * f;
+            ay += dy / d * f;
+          }
+        }
+        vx += ax * dt; vy += ay * dt;
+        ox += vx * dt; oy += vy * dt;
+        var len = Math.sqrt(ox * ox + oy * oy);
+        if (len > maxOff) { ox *= maxOff / len; oy *= maxOff / len; }
+        blobOff[i * 2] = ox; blobOff[i * 2 + 1] = oy;
+        blobVel[i * 2] = vx; blobVel[i * 2 + 1] = vy;
+        j = i * 4;
+        blobData[j] = hx; blobData[j + 1] = hy; blobData[j + 2] = ox; blobData[j + 3] = oy;
+      }
+
+      // stars: drift freely, scatter from the cursor
+      var Rs = 0.17 * rScale;
+      var relax = 1 - Math.exp(-dt * 1.2);
+      var margin = 0.03;
+      var drift = o.starDrift;
+      for (i = 0; i < nStars; i++) {
+        var b = i * STRIDE, v = i * 6;
+        var x = sd[b] * asp, y = sd[b + 1];
+        var depth = sd[b + 6];
+        var svx = sv[v], svy = sv[v + 1];
+        var ang = sv[v + 3] + Math.sin(time * 0.1 * sv[v + 4] + sv[v + 5]) * 1.4;
+        var bs = sv[v + 2] * drift;
+        var bx = Math.cos(ang) * bs, by = Math.sin(ang) * bs;
+        if (act > 0.01 && evade > 0) {
+          var sdx = x - mx, sdy = y - my;
+          var sd2 = sdx * sdx + sdy * sdy;
+          if (sd2 < Rs * Rs) {
+            var sdist = Math.sqrt(sd2);
+            var sf = 1 - sdist / Rs;
+            var pa = sf * sf * 9 * evade * act * (0.5 + depth);
+            if (sdist < 1e-4) { sdx = Math.cos(i); sdy = Math.sin(i); sdist = 1; }
+            svx += sdx / sdist * pa * dt;
+            svy += sdy / sdist * pa * dt;
+          }
+        }
+        svx += (bx - svx) * relax;
+        svy += (by - svy) * relax;
+        var sp = Math.sqrt(svx * svx + svy * svy);
+        if (sp > 0.9) { svx *= 0.9 / sp; svy *= 0.9 / sp; }
+        x += svx * dt; y += svy * dt;
+        var ux = x / asp;
+        if (ux < -margin) ux += 1 + 2 * margin; else if (ux > 1 + margin) ux -= 1 + 2 * margin;
+        if (y < -margin) y += 1 + 2 * margin; else if (y > 1 + margin) y -= 1 + 2 * margin;
+        sd[b] = ux; sd[b + 1] = y;
+        sv[v] = svx; sv[v + 1] = svy;
+      }
+    }
+
+    function burst(ux, uy) {
+      var asp = aspect();
+      var cx = ux * asp, cy = uy;
+      var strength = o.interaction * o.evade;
+      if (strength <= 0) return;
+      var i, dx, dy, d;
+      for (i = 0; i < NB; i++) {
+        dx = blobHome[i * 2] * asp + blobOff[i * 2] - cx;
+        dy = blobHome[i * 2 + 1] + blobOff[i * 2 + 1] - cy;
+        d = Math.sqrt(dx * dx + dy * dy);
+        if (d < 0.6) {
+          if (d < 1e-4) { dx = 1; dy = 0; d = 1; }
+          var f = (1 - d / 0.6) * 1.1 * strength;
+          blobVel[i * 2] += dx / d * f;
+          blobVel[i * 2 + 1] += dy / d * f;
+        }
+      }
+      for (i = 0; i < nStars; i++) {
+        var b = i * STRIDE, v = i * 6;
+        dx = sd[b] * asp - cx;
+        dy = sd[b + 1] - cy;
+        d = Math.sqrt(dx * dx + dy * dy);
+        if (d < 0.45) {
+          if (d < 1e-4) { dx = 1; dy = 0; d = 1; }
+          var s = (1 - d / 0.45) * 1.2 * strength * (0.5 + sd[b + 6]);
+          sv[v] += dx / d * s;
+          sv[v + 1] += dy / d * s;
+        }
+      }
     }
 
     // ----- render -----
@@ -352,21 +556,55 @@
       if (!gl || !tex || gl.isContextLost()) return;
       var d = dpr();
       var push = o.interaction * (reduced && o.respectReducedMotion ? 0 : 1);
-      gl.uniform1i(U.uTex, 0);
-      gl.uniform2f(U.uRes, canvas.width, canvas.height);
-      gl.uniform2f(U.uImg, imgW, imgH);
-      gl.uniform1f(U.uTime, time);
-      gl.uniform1f(U.uDpr, d);
-      gl.uniform2f(U.uMouse, pt.x, pt.y);
-      gl.uniform2f(U.uVel, pt.vx, pt.vy);
-      gl.uniform1f(U.uActive, pt.active);
-      gl.uniform2f(U.uParallax, (pt.x - 0.5) * 2 * o.parallax * pt.active, (pt.y - 0.5) * 2 * o.parallax * pt.active);
-      gl.uniform3f(U.uRipple, ripple.x, ripple.y, ripple.t);
-      gl.uniform1f(U.uPush, push);
-      gl.uniform1f(U.uStars, o.stars);
-      gl.uniform1f(U.uDim, clamp(o.dim, 0, 0.95));
-      gl.uniform1f(U.uFocus, clamp(o.focusY, 0, 1));
+
+      // clouds
+      gl.disable(gl.BLEND);
+      gl.useProgram(progC);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufC);
+      gl.enableVertexAttribArray(0);
+      gl.disableVertexAttribArray(1);
+      gl.disableVertexAttribArray(2);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.uniform1i(UC.uTex, 0);
+      gl.uniform2f(UC.uRes, canvas.width, canvas.height);
+      gl.uniform2f(UC.uImg, imgW, imgH);
+      gl.uniform1f(UC.uTime, time);
+      gl.uniform2f(UC.uMouse, pt.x, pt.y);
+      gl.uniform1f(UC.uActive, pt.active);
+      gl.uniform2f(UC.uParallax, (pt.x - 0.5) * 2 * o.parallax * pt.active, (pt.y - 0.5) * 2 * o.parallax * pt.active);
+      gl.uniform3f(UC.uRipple, ripple.x, ripple.y, ripple.t);
+      gl.uniform1f(UC.uDistort, o.distortion);
+      gl.uniform1f(UC.uPush, push);
+      gl.uniform1f(UC.uDim, clamp(o.dim, 0, 0.95));
+      gl.uniform1f(UC.uFocus, clamp(o.focusY, 0, 1));
+      gl.uniform4fv(UC.uBlob, blobData);
+      gl.uniform1f(UC.uBlobR, 0.25);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      // stars
+      if (nStars > 0 && o.stars > 0) {
+        gl.useProgram(progS);
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufS);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, sd.subarray(0, nStars * STRIDE));
+        var stride = STRIDE * 4;
+        gl.enableVertexAttribArray(0);
+        gl.enableVertexAttribArray(1);
+        gl.enableVertexAttribArray(2);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, stride, 0);
+        gl.vertexAttribPointer(1, 4, gl.FLOAT, false, stride, 8);
+        gl.vertexAttribPointer(2, 1, gl.FLOAT, false, stride, 24);
+        gl.uniform1f(US.uTime, time);
+        gl.uniform1f(US.uDpr, d);
+        gl.uniform1f(US.uStars, o.stars);
+        gl.uniform1f(US.uMaxPoint, maxPoint);
+        gl.uniform2f(US.uParallax, (pt.x - 0.5) * 2 * o.parallax * pt.active, (pt.y - 0.5) * 2 * o.parallax * pt.active);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.drawArrays(gl.POINTS, 0, nStars);
+        gl.disable(gl.BLEND);
+      }
     }
 
     function frame(now) {
@@ -375,31 +613,27 @@
 
       var raw = (now - last) / 1000;
       last = now;
-      var dt = Math.min(raw, 0.1);
+      var dt = Math.min(raw, 0.05);
       time += dt * o.speed;
 
-      // pointer smoothing
-      var ox = pt.x, oy = pt.y;
-      var kf = 1 - Math.exp(-dt * 9);
+      var kf = 1 - Math.exp(-dt * 12);
       pt.x += (pt.tx - pt.x) * kf;
       pt.y += (pt.ty - pt.y) * kf;
-      var inv = dt > 0.0001 ? 1 / dt : 0;
-      var kv = 1 - Math.exp(-dt * 6);
-      pt.vx += (clamp((pt.x - ox) * inv, -3, 3) - pt.vx) * kv;
-      pt.vy += (clamp((pt.y - oy) * inv, -3, 3) - pt.vy) * kv;
-      pt.active += (pt.targetActive - pt.active) * (1 - Math.exp(-dt * 4));
+      pt.active += (pt.targetActive - pt.active) * (1 - Math.exp(-dt * 6));
 
+      simulate(dt * o.speed);
       draw();
 
       // lower the resolution if the device cannot keep up
       if (o.adaptive && quality > 0.55) {
         frameCount++;
         if (frameCount > 20) {
-          accum += raw;
+          accum += Math.min(raw, 0.2);
           if (frameCount >= 80) {
             if (accum / 60 > 0.036) {
               quality = Math.max(0.55, quality - 0.15);
               resize();
+              draw();   // resizing clears the canvas, so redraw before it is shown
             }
             frameCount = 20;
             accum = 0;
@@ -443,6 +677,7 @@
       pt.tx = p.x; pt.ty = p.y;
       if (e.pointerType === 'touch') { pt.x = p.x; pt.y = p.y; pt.targetActive = 1; }
       ripple.x = p.x; ripple.y = p.y; ripple.t = time;
+      if (!(reduced && o.respectReducedMotion)) burst(p.x, p.y);
     }
     function onLeave() { pt.targetActive = 0; }
     function onUp(e) { if (e.pointerType === 'touch') pt.targetActive = 0; }
@@ -466,6 +701,7 @@
     }
 
     var ro = null, io = null;
+    function onWinResize() { resize(); draw(); }
 
     window.addEventListener('pointermove', onMove, { passive: true });
     window.addEventListener('pointerdown', onDown, { passive: true });
@@ -482,10 +718,10 @@
     reduced = !!(mq && mq.matches);
 
     if (window.ResizeObserver) {
-      ro = new ResizeObserver(function () { resize(); if (!running) draw(); });
+      ro = new ResizeObserver(function () { resize(); draw(); });
       ro.observe(canvas);
     } else {
-      window.addEventListener('resize', resize);
+      window.addEventListener('resize', onWinResize);
     }
     if (window.IntersectionObserver && !isPage) {
       io = new IntersectionObserver(function (entries) {
@@ -510,6 +746,7 @@
         try {
           uploadTexture();
           resize();
+          simulate(0);
           draw();
           cs.opacity = '1';
           start();
@@ -530,7 +767,7 @@
       resume: start,
       setOptions: function (next) {
         for (var key in next) o[key] = next[key];
-        if (next.maxPixelRatio !== undefined) resize();
+        if (next.maxPixelRatio !== undefined || next.starCount !== undefined) resize();
         if (!running) draw();
       },
       destroy: function () {
@@ -541,7 +778,7 @@
         window.removeEventListener('pointerup', onUp);
         document.documentElement.removeEventListener('pointerleave', onLeave);
         window.removeEventListener('blur', onLeave);
-        window.removeEventListener('resize', resize);
+        window.removeEventListener('resize', onWinResize);
         document.removeEventListener('visibilitychange', onVisibility);
         if (mq) {
           if (mq.removeEventListener) mq.removeEventListener('change', onMotionPref);
@@ -568,7 +805,8 @@
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];
       var opts = { image: el.getAttribute('data-src') };
-      var numeric = ['speed', 'stars', 'interaction', 'parallax', 'dim', 'focusY', 'maxPixelRatio'];
+      var numeric = ['speed', 'distortion', 'cloudWander', 'stars', 'starCount', 'starDrift', 'evade',
+                     'evadeRadius', 'interaction', 'parallax', 'dim', 'focusY', 'maxPixelRatio'];
       for (var j = 0; j < numeric.length; j++) {
         var attr = 'data-' + numeric[j].replace(/[A-Z]/g, function (c) { return '-' + c.toLowerCase(); });
         if (el.hasAttribute(attr)) opts[numeric[j]] = parseFloat(el.getAttribute(attr));

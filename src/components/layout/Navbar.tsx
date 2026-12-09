@@ -61,7 +61,7 @@ export function Navbar() {
       className={`fixed inset-x-0 top-0 z-50 border-b transition-all duration-300 ${
         isScrolled
           ? "border-white/10 bg-[#080b1b]/65 shadow-[0_8px_32px_rgba(0,0,0,0.2)] backdrop-blur-2xl"
-          : "border-white/[0.06] bg-[#050816]/90 backdrop-blur-sm"
+            : "border-white/[0.06] bg-[#050816]/65 backdrop-blur-md"
       }`}
     >
       <nav
@@ -136,7 +136,7 @@ export function Navbar() {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            className="overflow-hidden border-t border-white/[0.06] bg-[#080b1b]/95 md:hidden"
+            className="overflow-hidden border-t border-white/[0.06] bg-[#080b1b]/80 backdrop-blur-2xl md:hidden"
           >
             <div className="page-shell flex flex-col gap-1 py-3">
               {navigation.map((item) => (
